@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Habit Tracker</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #7d8590;
+      --accent: #238636;
+      --accent2: #1f6feb;
+      --danger: #da3633;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 0 0 60px;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header .brand { display: flex; align-items: center; gap: 10px; }
+    header .brand .logo { font-size: 1.5rem; }
+    header .brand h1 { font-size: 1.1rem; font-weight: 700; }
+    header .brand p  { font-size: 0.75rem; color: var(--muted); }
+
+    .header-date {
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    /* ── Layout ── */
+    .container { max-width: 900px; margin: 0 auto; padding: 28px 20px; }
+
+    /* ── Add Habit ── */
+    .add-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      margin-bottom: 28px;
+    }
+
+    .add-section h2 { font-size: 0.9rem; color: var(--muted); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+    .add-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .add-row input {
+      flex: 1;
+      min-width: 160px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 14px;
+      color: var(--text);
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .add-row input:focus { border-color: var(--accent2); }
+    .add-row input::placeholder { color: var(--muted); }
+
+    .color-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .color-row span { font-size: 0.8rem; color: var(--muted); }
+
+    .color-dot {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .color-dot:hover { transform: scale(1.2); }
+    .color-dot.selected { border-color: #fff; transform: scale(1.15); }
+
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 20px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn:hover { opacity: 0.85; }
+
+    .btn-blue { background: var(--accent2); }
+    .btn-red  { background: var(--danger); }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .btn-ghost:hover { border-color: var(--text); color: var(--text); opacity: 1; }
+
+    /* ── Habits List ── */
+    .habits-grid { display: flex; flex-direction: column; gap: 20px; }
+
+    .habit-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .habit-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .habit-name-row { display: flex; align-items: center; gap: 10px; }
+
+    .habit-dot {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .habit-name { font-size: 1rem; font-weight: 600; }
+    .habit-emoji { font-size: 1.2rem; }
+
+    .habit-stats {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .stat { text-align: center; }
+    .stat .n { font-size: 1.2rem; font-weight: 700; }
+    .stat .l { font-size: 0.7rem; color: var(--muted); }
+
+    .habit-actions { display: flex; gap: 6px; }
+
+    .icon-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      padding: 5px 9px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.15s;
+    }
+
+    .icon-btn:hover { border-color: var(--text); color: var(--text); }
+    .icon-btn.del:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* ── Heatmap ── */
+    .heatmap-wrap { padding: 14px 20px 18px; }
+
+    .heatmap-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .heatmap {
+      display: flex;
+      gap: 3px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .heatmap-week { display: flex; flex-direction: column; gap: 3px; }
+
+    .heatmap-cell {
+      width: 13px;
+      height: 13px;
+      border-radius: 2px;
+      background: #21262d;
+      cursor: pointer;
+      transition: transform 0.1s;
+      position: relative;
+    }
+
+    .heatmap-cell:hover { transform: scale(1.3); z-index: 10; }
+
+    .heatmap-cell[data-done="1"] { opacity: 0.5; }
+    .heatmap-cell[data-done="2"] { opacity: 0.75; }
+    .heatmap-cell[data-done="3"] { opacity: 1; }
+
+    /* Tooltip */
+    .heatmap-cell::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: 120%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #000;
+      color: #fff;
+      font-size: 0.7rem;
+      padding: 3px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+      z-index: 100;
+    }
+
+    .heatmap-cell:hover::after { opacity: 1; }
+
+    /* ── Today's Check-in ── */
+    .checkin-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 22px;
+      margin-bottom: 28px;
+    }
+
+    .checkin-bar h2 { font-size: 0.9rem; color: var(--muted); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+    .checkin-list { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    .checkin-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 0.85rem;
+    }
+
+    .checkin-item:hover { border-color: #fff; }
+    .checkin-item.done {
+      border-color: var(--accent);
+      background: rgba(35,134,54,0.15);
+      color: #3fb950;
+    }
+
+    .checkin-item .check { font-size: 1rem; }
+
+    /* ── Quote ── */
+    .quote-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent2);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 28px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    /* ── Empty state ── */
+    .empty {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+    }
+
+    .empty .big { font-size: 2.5rem; margin-bottom: 10px; }
+    .empty p { font-size: 0.9rem; }
+
+    /* ── Streak fire ── */
+    .streak-fire { font-size: 1rem; }
+
+    @media (max-width: 500px) {
+      header { padding: 12px 16px; }
+      .container { padding: 18px 12px; }
+      .habit-stats { gap: 12px; }
+      .stat .n { font-size: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">🔥</div>
+    <div>
+      <h1>Habit Tracker</h1>
+      <p>Build streaks. See patterns. Stay consistent.</p>
+    </div>
+  </div>
+  <div class="header-date" id="headerDate"></div>
+</header>
+
+<div class="container">
+
+  <!-- Quote -->
+  <div class="quote-bar" id="quoteBar"></div>
+
+  <!-- Today's Check-in -->
+  <div class="checkin-bar">
+    <h2>✅ Today's Check-in</h2>
+    <div class="checkin-list" id="checkinList">
+      <span style="color:var(--muted);font-size:0.85rem">No habits yet — add one below.</span>
+    </div>
+  </div>
+
+  <!-- Add Habit -->
+  <div class="add-section">
+    <h2>+ New Habit</h2>
+    <div class="add-row" style="margin-bottom:12px">
+      <input id="habit-name" placeholder="Habit name (e.g. Read 20 minutes)" maxlength="40"/>
+      <input id="habit-emoji" placeholder="Emoji (e.g. 📚)" maxlength="4" style="max-width:90px"/>
+    </div>
+    <div class="add-row" style="margin-bottom:0;align-items:center">
+      <div class="color-row">
+        <span>Color:</span>
+        <div class="color-dot selected" style="background:#238636" data-color="#238636" onclick="pickColor(this)"></div>
+        <div class="color-dot" style="background:#1f6feb" data-color="#1f6feb" onclick="pickColor(this)"></div>
+        <div class="color-dot" style="background:#a371f7" data-color="#a371f7" onclick="pickColor(this)"></div>
+        <div class="color-dot" style="background:#f78166" data-color="#f78166" onclick="pickColor(this)"></div>
+        <div class="color-dot" style="background:#e3b341" data-color="#e3b341" onclick="pickColor(this)"></div>
+        <div class="color-dot" style="background:#39d353" data-color="#39d353" onclick="pickColor(this)"></div>
+      </div>
+      <button class="btn" onclick="addHabit()">Add Habit</button>
+    </div>
+  </div>
+
+  <!-- Habits -->
+  <div class="habits-grid" id="habitsGrid"></div>
+
+</div>
+
+<script>
+// ─────────────────────────────
+//  DATA
+// ─────────────────────────────
+let habits = JSON.parse(localStorage.getItem('ht_habits') || '[]');
+let selectedColor = '#238636';
+
+function save() { localStorage.setItem('ht_habits', JSON.stringify(habits)); }
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function datesBetween(start, end) {
+  const dates = [];
+  let cur = new Date(start);
+  const last = new Date(end);
+  while (cur <= last) {
+    dates.push(cur.toISOString().slice(0, 10));
+    cur.setDate(cur.getDate() + 1);
+  }
+  return dates;
+}
+
+function last105Days() {
+  const days = [];
+  for (let i = 104; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push(d.toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+// ─────────────────────────────
+//  QUOTES
+// ─────────────────────────────
+const quotes = [
+  "We are what we repeatedly do. Excellence, then, is not an act, but a habit. — Aristotle",
+  "Small daily improvements are the key to staggering long-term results.",
+  "You don't rise to the level of your goals. You fall to the level of your systems. — James Clear",
+  "Motivation gets you started. Habit keeps you going.",
+  "The secret of your future is hidden in your daily routine.",
+  "Success is the sum of small efforts, repeated day in and day out.",
+  "A year from now you'll wish you had started today.",
+  "Don't break the chain. — Jerry Seinfeld",
+];
+
+// ─────────────────────────────
+//  RENDER
+// ─────────────────────────────
+function render() {
+  renderHeader();
+  renderQuote();
+  renderCheckin();
+  renderHabits();
+}
+
+function renderHeader() {
+  const d = new Date();
+  document.getElementById('headerDate').innerHTML =
+    `${d.toLocaleDateString('en-US',{weekday:'long'})}<br>${d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}`;
+}
+
+function renderQuote() {
+  const q = quotes[new Date().getDate() % quotes.length];
+  document.getElementById('quoteBar').textContent = `"${q}"`;
+}
+
+function renderCheckin() {
+  const el = document.getElementById('checkinList');
+  if (!habits.length) {
+    el.innerHTML = `<span style="color:var(--muted);font-size:0.85rem">No habits yet — add one below.</span>`;
+    return;
+  }
+  el.innerHTML = habits.map(h => {
+    const done = h.log.includes(today());
+    return `<div class="checkin-item ${done ? 'done' : ''}" onclick="toggleToday('${h.id}')">
+      <span class="check">${done ? '✅' : '⬜'}</span>
+      <span>${h.emoji || '•'} ${h.name}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderHabits() {
+  const grid = document.getElementById('habitsGrid');
+  if (!habits.length) {
+    grid.innerHTML = `<div class="empty"><div class="big">🌱</div><p>Add your first habit above to get started.</p></div>`;
+    return;
+  }
+  grid.innerHTML = habits.map(h => habitCard(h)).join('');
+}
+
+function habitCard(h) {
+  const streak    = getStreak(h);
+  const best      = getBest(h);
+  const total     = h.log.length;
+  const days      = last105Days();
+  const heatCells = buildHeatmap(h, days);
+
+  return `
+  <div class="habit-card">
+    <div class="habit-top">
+      <div class="habit-name-row">
+        <div class="habit-dot" style="background:${h.color}"></div>
+        <span class="habit-emoji">${h.emoji || '•'}</span>
+        <span class="habit-name">${h.name}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:18px">
+        <div class="habit-stats">
+          <div class="stat">
+            <div class="n">${streak > 0 ? '🔥' : ''}${streak}</div>
+            <div class="l">streak</div>
+          </div>
+          <div class="stat">
+            <div class="n">${best}</div>
+            <div class="l">best</div>
+          </div>
+          <div class="stat">
+            <div class="n">${total}</div>
+            <div class="l">total</div>
+          </div>
+        </div>
+        <div class="habit-actions">
+          <button class="icon-btn del" onclick="deleteHabit('${h.id}')" title="Delete">🗑</button>
+        </div>
+      </div>
+    </div>
+    <div class="heatmap-wrap">
+      <div class="heatmap-label">
+        <span>15 weeks</span>
+        <span style="display:flex;align-items:center;gap:4px">
+          Less
+          <span style="display:inline-flex;gap:2px">
+            <span style="width:10px;height:10px;border-radius:2px;background:#21262d;display:inline-block"></span>
+            <span style="width:10px;height:10px;border-radius:2px;background:${h.color};opacity:0.3;display:inline-block"></span>
+            <span style="width:10px;height:10px;border-radius:2px;background:${h.color};opacity:0.65;display:inline-block"></span>
+            <span style="width:10px;height:10px;border-radius:2px;background:${h.color};display:inline-block"></span>
+          </span>
+          More
+        </span>
+      </div>
+      <div class="heatmap">${heatCells}</div>
+    </div>
+  </div>`;
+}
+
+function buildHeatmap(h, days) {
+  // group into weeks (cols)
+  const weeks = [];
+  let week = [];
+  // pad first week
+  const firstDay = new Date(days[0]).getDay();
+  for (let i = 0; i < firstDay; i++) week.push(null);
+  days.forEach(d => {
+    week.push(d);
+    if (week.length === 7) { weeks.push(week); week = []; }
+  });
+  if (week.length) weeks.push(week);
+
+  return weeks.map(w => {
+    const cells = w.map(d => {
+      if (!d) return `<div class="heatmap-cell" style="background:transparent;cursor:default"></div>`;
+      const done = h.log.includes(d);
+      const isToday = d === today();
+      const tip = `${d}${done ? ' ✓' : ''}`;
+      const level = done ? 3 : 0;
+      const bg = done ? h.color : '#21262d';
+      const outline = isToday ? `outline:1.5px solid #fff;outline-offset:1px;` : '';
+      return `<div class="heatmap-cell" style="background:${bg};${outline}" data-done="${level}" data-tip="${tip}" onclick="toggleDay('${h.id}','${d}')"></div>`;
+    }).join('');
+    return `<div class="heatmap-week">${cells}</div>`;
+  }).join('');
+}
+
+// ─────────────────────────────
+//  STREAK LOGIC
+// ─────────────────────────────
+function getStreak(h) {
+  if (!h.log.length) return 0;
+  const sorted = [...h.log].sort().reverse();
+  const t = today();
+  if (sorted[0] !== t) {
+    // allow yesterday to still count
+    const yest = new Date(); yest.setDate(yest.getDate()-1);
+    if (sorted[0] !== yest.toISOString().slice(0,10)) return 0;
+  }
+  let streak = 0;
+  let check = new Date(sorted[0]);
+  for (const d of sorted) {
+    if (d === check.toISOString().slice(0,10)) {
+      streak++;
+      check.setDate(check.getDate()-1);
+    } else break;
+  }
+  return streak;
+}
+
+function getBest(h) {
+  if (!h.log.length) return 0;
+  const sorted = [...h.log].sort();
+  let best = 1, cur = 1;
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = new Date(sorted[i-1]);
+    prev.setDate(prev.getDate()+1);
+    if (prev.toISOString().slice(0,10) === sorted[i]) {
+      cur++;
+      best = Math.max(best, cur);
+    } else cur = 1;
+  }
+  return best;
+}
+
+// ─────────────────────────────
+//  ACTIONS
+// ─────────────────────────────
+function pickColor(el) {
+  document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedColor = el.dataset.color;
+}
+
+function addHabit() {
+  const name  = document.getElementById('habit-name').value.trim();
+  const emoji = document.getElementById('habit-emoji').value.trim();
+  if (!name) { flash('Enter a habit name!'); return; }
+
+  habits.push({
+    id:    Date.now().toString(),
+    name,
+    emoji: emoji || '⭐',
+    color: selectedColor,
+    log:   []
+  });
+  save();
+  document.getElementById('habit-name').value  = '';
+  document.getElementById('habit-emoji').value = '';
+  render();
+}
+
+function deleteHabit(id) {
+  habits = habits.filter(h => h.id !== id);
+  save();
+  render();
+}
+
+function toggleToday(id) {
+  const h = habits.find(h => h.id === id);
+  if (!h) return;
+  const t = today();
+  if (h.log.includes(t)) h.log = h.log.filter(d => d !== t);
+  else h.log.push(t);
+  save();
+  render();
+}
+
+function toggleDay(id, date) {
+  const h = habits.find(h => h.id === id);
+  if (!h) return;
+  if (h.log.includes(date)) h.log = h.log.filter(d => d !== date);
+  else h.log.push(date);
+  save();
+  render();
+}
+
+// ─────────────────────────────
+//  TOAST
+// ─────────────────────────────
+function flash(msg) {
+  let t = document.getElementById('_toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = '_toast';
+    t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:#333;color:#fff;padding:10px 18px;border-radius:8px;font-size:0.85rem;z-index:999;';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 2000);
+}
+
+// ─────────────────────────────
+//  BOOT
+// ─────────────────────────────
+// Add sample habits for first-time visitors
+if (!habits.length) {
+  const sample = [
+    { name: 'Morning Exercise', emoji: '🏃', color: '#238636' },
+    { name: 'Read 20 Minutes',  emoji: '📚', color: '#1f6feb' },
+    { name: 'Drink 8 Glasses of Water', emoji: '💧', color: '#a371f7' },
+  ];
+  sample.forEach(s => {
+    // seed a few random past days so the heatmap looks alive
+    const log = [];
+    for (let i = 0; i < 90; i++) {
+      if (Math.random() > 0.4) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        log.push(d.toISOString().slice(0,10));
+      }
+    }
+    habits.push({ id: Date.now().toString() + Math.random(), ...s, log });
+  });
+  save();
+}
+
+render();
+</script>
+</body>
+</html>
