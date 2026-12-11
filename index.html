@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Library Management System</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #f0f4f8;
+      color: #2d2d2d;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a3c5e;
+      color: #fff;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    header .logo { font-size: 1.8rem; }
+    header h1 { font-size: 1.3rem; font-weight: 700; }
+    header p  { font-size: 0.82rem; opacity: 0.7; margin-top: 2px; }
+
+    .layout {
+      display: flex;
+      gap: 0;
+      min-height: calc(100vh - 70px);
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 220px;
+      background: #fff;
+      border-right: 1px solid #e0e6ed;
+      padding: 20px 0;
+      flex-shrink: 0;
+    }
+
+    .sidebar-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #aaa;
+      padding: 0 20px;
+      margin-bottom: 8px;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 11px 20px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: #555;
+      text-align: left;
+      border-left: 3px solid transparent;
+      transition: all 0.15s;
+    }
+
+    .nav-btn:hover { background: #f4f8ff; color: #1a3c5e; }
+    .nav-btn.active { background: #eef3ff; color: #1a3c5e; font-weight: 600; border-left-color: #1a3c5e; }
+    .nav-btn .icon { font-size: 1.1rem; }
+
+    .sidebar-divider { height: 1px; background: #eee; margin: 12px 0; }
+
+    /* ── Main ── */
+    .main {
+      flex: 1;
+      padding: 28px 32px;
+      overflow-y: auto;
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .page-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #1a3c5e;
+      margin-bottom: 4px;
+    }
+
+    .page-sub {
+      font-size: 0.85rem;
+      color: #888;
+      margin-bottom: 24px;
+    }
+
+    /* ── Cards ── */
+    .stats-row {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .stat-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 18px 22px;
+      flex: 1;
+      min-width: 130px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+
+    .stat-card .num { font-size: 2rem; font-weight: 700; color: #1a3c5e; }
+    .stat-card .lbl { font-size: 0.8rem; color: #888; margin-top: 2px; }
+
+    /* ── Forms ── */
+    .form-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 22px 24px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      margin-bottom: 24px;
+    }
+
+    .form-card h3 { font-size: 1rem; margin-bottom: 16px; color: #1a3c5e; }
+
+    .form-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .form-row input, .form-row select {
+      flex: 1;
+      min-width: 160px;
+      border: 1.5px solid #dde3ea;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.2s;
+      background: #fafbff;
+    }
+
+    .form-row input:focus, .form-row select:focus { border-color: #1a3c5e; }
+
+    .btn {
+      background: #1a3c5e;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 20px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn:hover { background: #15304e; }
+
+    .btn-danger {
+      background: #e74c3c;
+    }
+    .btn-danger:hover { background: #c0392b; }
+
+    .btn-sm {
+      padding: 5px 12px;
+      font-size: 0.78rem;
+    }
+
+    /* ── Table ── */
+    .table-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      overflow: hidden;
+    }
+
+    .table-card .table-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .table-card .table-header h3 { font-size: 0.95rem; color: #1a3c5e; }
+
+    .search-input {
+      border: 1.5px solid #dde3ea;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.83rem;
+      outline: none;
+      width: 200px;
+    }
+
+    .search-input:focus { border-color: #1a3c5e; }
+
+    .tbl-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    thead th {
+      background: #f4f8ff;
+      color: #1a3c5e;
+      font-weight: 600;
+      padding: 10px 16px;
+      text-align: left;
+      border-bottom: 2px solid #e0e6ed;
+    }
+
+    tbody td {
+      padding: 10px 16px;
+      border-bottom: 1px solid #f0f0f0;
+      color: #444;
+    }
+
+    tbody tr:hover { background: #fafbff; }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .badge-green  { background: #e8f9f0; color: #1a7a46; }
+    .badge-red    { background: #fff0f0; color: #c0392b; }
+    .badge-yellow { background: #fff8e8; color: #7a5500; }
+
+    /* ── SQL Console ── */
+    .console-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      overflow: hidden;
+    }
+
+    .console-toolbar {
+      background: #1a3c5e;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .console-toolbar span { color: #fff; font-size: 0.85rem; font-weight: 600; }
+
+    .console-toolbar .run-btn {
+      background: #27ae60;
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 7px 18px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .console-toolbar .run-btn:hover { background: #219a52; }
+
+    textarea.sql-editor {
+      width: 100%;
+      min-height: 130px;
+      border: none;
+      border-bottom: 1px solid #eee;
+      padding: 16px;
+      font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
+      font-size: 0.88rem;
+      resize: vertical;
+      outline: none;
+      background: #1e2a3a;
+      color: #a8d8ea;
+    }
+
+    .console-output {
+      padding: 14px 16px;
+      min-height: 60px;
+      font-size: 0.83rem;
+    }
+
+    .console-output.ok   { color: #1a7a46; }
+    .console-output.err  { color: #c0392b; background: #fff8f8; }
+
+    /* ── Notification ── */
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      background: #1a3c5e;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+      display: none;
+      z-index: 999;
+    }
+
+    @media (max-width: 600px) {
+      .layout { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid #eee; padding: 10px 0; display: flex; overflow-x: auto; }
+      .nav-btn { flex-direction: column; gap: 2px; padding: 8px 14px; font-size: 0.75rem; border-left: none; border-bottom: 3px solid transparent; }
+      .nav-btn.active { border-left: none; border-bottom-color: #1a3c5e; }
+      .main { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">📚</div>
+  <div>
+    <h1>Library Management System</h1>
+    <p>Powered by SQL — runs entirely in your browser</p>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-label">Menu</div>
+    <button class="nav-btn active" onclick="showPage('dashboard')"><span class="icon">🏠</span> Dashboard</button>
+    <button class="nav-btn" onclick="showPage('books')"><span class="icon">📖</span> Books</button>
+    <button class="nav-btn" onclick="showPage('members')"><span class="icon">👥</span> Members</button>
+    <button class="nav-btn" onclick="showPage('borrow')"><span class="icon">🔄</span> Borrow / Return</button>
+    <div class="sidebar-divider"></div>
+    <button class="nav-btn" onclick="showPage('sql')"><span class="icon">💻</span> SQL Console</button>
+  </nav>
+
+  <!-- Main -->
+  <div class="main">
+
+    <!-- Dashboard -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-title">Dashboard</div>
+      <div class="page-sub">Overview of the library</div>
+
+      <div class="stats-row">
+        <div class="stat-card"><div class="num" id="stat-books">0</div><div class="lbl">Total Books</div></div>
+        <div class="stat-card"><div class="num" id="stat-members">0</div><div class="lbl">Members</div></div>
+        <div class="stat-card"><div class="num" id="stat-borrowed">0</div><div class="lbl">Currently Borrowed</div></div>
+        <div class="stat-card"><div class="num" id="stat-available">0</div><div class="lbl">Available Books</div></div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header"><h3>Recent Borrowings</h3></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Member</th><th>Book</th><th>Borrowed On</th><th>Status</th></tr></thead>
+            <tbody id="recent-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Books -->
+    <div class="page" id="page-books">
+      <div class="page-title">Books</div>
+      <div class="page-sub">Add and manage the book catalog</div>
+
+      <div class="form-card">
+        <h3>Add New Book</h3>
+        <div class="form-row">
+          <input id="book-title" placeholder="Title" />
+          <input id="book-author" placeholder="Author" />
+          <input id="book-genre" placeholder="Genre" />
+          <input id="book-year" placeholder="Year" type="number" />
+        </div>
+        <button class="btn" onclick="addBook()">Add Book</button>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <h3>All Books</h3>
+          <input class="search-input" placeholder="Search title or author…" oninput="searchBooks(this.value)" />
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Title</th><th>Author</th><th>Genre</th><th>Year</th><th>Status</th><th></th></tr></thead>
+            <tbody id="books-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Members -->
+    <div class="page" id="page-members">
+      <div class="page-title">Members</div>
+      <div class="page-sub">Register and manage library members</div>
+
+      <div class="form-card">
+        <h3>Register Member</h3>
+        <div class="form-row">
+          <input id="mem-name" placeholder="Full Name" />
+          <input id="mem-email" placeholder="Email" />
+          <input id="mem-phone" placeholder="Phone" />
+        </div>
+        <button class="btn" onclick="addMember()">Register</button>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <h3>All Members</h3>
+          <input class="search-input" placeholder="Search name or email…" oninput="searchMembers(this.value)" />
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Phone</th><th>Books Borrowed</th><th></th></tr></thead>
+            <tbody id="members-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Borrow / Return -->
+    <div class="page" id="page-borrow">
+      <div class="page-title">Borrow / Return</div>
+      <div class="page-sub">Issue a book to a member or process a return</div>
+
+      <div class="form-card">
+        <h3>Issue Book</h3>
+        <div class="form-row">
+          <select id="borrow-member"><option value="">Select Member…</option></select>
+          <select id="borrow-book"><option value="">Select Available Book…</option></select>
+        </div>
+        <button class="btn" onclick="borrowBook()">Issue Book</button>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header"><h3>Active Borrowings</h3></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Member</th><th>Book</th><th>Issued On</th><th>Action</th></tr></thead>
+            <tbody id="borrow-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SQL Console -->
+    <div class="page" id="page-sql">
+      <div class="page-title">SQL Console</div>
+      <div class="page-sub">Run any SQL query directly against the live database</div>
+
+      <div class="console-card">
+        <div class="console-toolbar">
+          <span>SQL Editor</span>
+          <button class="run-btn" onclick="runConsoleSQL()">▶ Run</button>
+        </div>
+        <textarea class="sql-editor" id="console-sql" spellcheck="false">SELECT b.title, m.name, br.borrow_date
+FROM borrowings br
+JOIN books b ON br.book_id = b.id
+JOIN members m ON br.member_id = m.id
+WHERE br.return_date IS NULL;</textarea>
+        <div class="console-output" id="console-output">Results will appear here…</div>
+      </div>
+
+      <div style="margin-top:20px">
+        <div class="form-card" style="margin-bottom:0">
+          <h3>Quick Queries</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">
+            <button class="btn btn-sm" onclick="setSQL('SELECT * FROM books;')">All Books</button>
+            <button class="btn btn-sm" onclick="setSQL('SELECT * FROM members;')">All Members</button>
+            <button class="btn btn-sm" onclick="setSQL('SELECT * FROM borrowings;')">All Borrowings</button>
+            <button class="btn btn-sm" onclick="setSQL(`SELECT b.title, COUNT(br.id) AS times_borrowed\nFROM books b\nLEFT JOIN borrowings br ON b.id = br.book_id\nGROUP BY b.id\nORDER BY times_borrowed DESC;`)">Most Borrowed</button>
+            <button class="btn btn-sm" onclick="setSQL(`SELECT m.name, COUNT(br.id) AS total\nFROM members m\nLEFT JOIN borrowings br ON m.id = br.member_id\nGROUP BY m.id\nORDER BY total DESC;`)">Top Members</button>
+            <button class="btn btn-sm" onclick="setSQL(`SELECT b.title, m.name, br.borrow_date\nFROM borrowings br\nJOIN books b ON br.book_id = b.id\nJOIN members m ON br.member_id = m.id\nWHERE br.return_date IS NULL;`)">Overdue</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────
+let SQL, db;
+
+initSqlJs({
+  locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${f}`
+}).then(sql => {
+  SQL = sql;
+  db = new SQL.Database();
+  setupSchema();
+  seedData();
+  refreshAll();
+});
+
+function run(sql, params) {
+  return db.exec(sql, params);
+}
+
+function runGet(sql, params) {
+  const r = db.exec(sql, params);
+  return r.length ? r[0] : null;
+}
+
+// ─────────────────────────────────────
+//  SCHEMA
+// ─────────────────────────────────────
+function setupSchema() {
+  db.run(`
+    CREATE TABLE books (
+      id      INTEGER PRIMARY KEY AUTOINCREMENT,
+      title   TEXT NOT NULL,
+      author  TEXT NOT NULL,
+      genre   TEXT,
+      year    INTEGER,
+      status  TEXT DEFAULT 'available'
+    );
+
+    CREATE TABLE members (
+      id    INTEGER PRIMARY KEY AUTOINCREMENT,
+      name  TEXT NOT NULL,
+      email TEXT,
+      phone TEXT,
+      joined_on TEXT DEFAULT (date('now'))
+    );
+
+    CREATE TABLE borrowings (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      book_id     INTEGER REFERENCES books(id),
+      member_id   INTEGER REFERENCES members(id),
+      borrow_date TEXT DEFAULT (date('now')),
+      return_date TEXT
+    );
+  `);
+}
+
+// ─────────────────────────────────────
+//  SEED DATA
+// ─────────────────────────────────────
+function seedData() {
+  const books = [
+    ['To Kill a Mockingbird','Harper Lee','Fiction',1960],
+    ['1984','George Orwell','Dystopian',1949],
+    ['The Great Gatsby','F. Scott Fitzgerald','Fiction',1925],
+    ['A Brief History of Time','Stephen Hawking','Science',1988],
+    ['Clean Code','Robert C. Martin','Technology',2008],
+    ['The Pragmatic Programmer','David Thomas','Technology',1999],
+    ['Sapiens','Yuval Noah Harari','History',2011],
+    ['Dune','Frank Herbert','Sci-Fi',1965],
+  ];
+  books.forEach(b => db.run(`INSERT INTO books (title,author,genre,year) VALUES (?,?,?,?)`, b));
+
+  const members = [
+    ['Alice Johnson','alice@email.com','555-0101'],
+    ['Bob Smith','bob@email.com','555-0102'],
+    ['Carol White','carol@email.com','555-0103'],
+    ['David Brown','david@email.com','555-0104'],
+  ];
+  members.forEach(m => db.run(`INSERT INTO members (name,email,phone) VALUES (?,?,?)`, m));
+
+  // some borrowings
+  db.run(`INSERT INTO borrowings (book_id,member_id,borrow_date) VALUES (1,1,'2024-11-01')`);
+  db.run(`INSERT INTO borrowings (book_id,member_id,borrow_date) VALUES (3,2,'2024-11-10')`);
+  db.run(`INSERT INTO borrowings (book_id,member_id,borrow_date,return_date) VALUES (2,3,'2024-10-01','2024-10-15')`);
+  db.run(`UPDATE books SET status='borrowed' WHERE id IN (1,3)`);
+}
+
+// ─────────────────────────────────────
+//  NAVIGATION
+// ─────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (name === 'borrow') loadBorrowSelects();
+  refreshAll();
+}
+
+// ─────────────────────────────────────
+//  REFRESH ALL
+// ─────────────────────────────────────
+function refreshAll() {
+  refreshDashboard();
+  refreshBooks();
+  refreshMembers();
+  refreshBorrowings();
+}
+
+// ─────────────────────────────────────
+//  DASHBOARD
+// ─────────────────────────────────────
+function refreshDashboard() {
+  const totalBooks    = scalar(`SELECT COUNT(*) FROM books`);
+  const totalMembers  = scalar(`SELECT COUNT(*) FROM members`);
+  const borrowed      = scalar(`SELECT COUNT(*) FROM borrowings WHERE return_date IS NULL`);
+  const available     = scalar(`SELECT COUNT(*) FROM books WHERE status='available'`);
+
+  document.getElementById('stat-books').textContent    = totalBooks;
+  document.getElementById('stat-members').textContent  = totalMembers;
+  document.getElementById('stat-borrowed').textContent = borrowed;
+  document.getElementById('stat-available').textContent= available;
+
+  const r = runGet(`
+    SELECT m.name, b.title, br.borrow_date,
+           CASE WHEN br.return_date IS NULL THEN 'Borrowed' ELSE 'Returned' END AS status
+    FROM borrowings br
+    JOIN books b ON br.book_id = b.id
+    JOIN members m ON br.member_id = m.id
+    ORDER BY br.id DESC LIMIT 6`);
+
+  const tb = document.getElementById('recent-tbody');
+  tb.innerHTML = '';
+  if (r) {
+    r.values.forEach(row => {
+      const statusBadge = row[3] === 'Borrowed'
+        ? `<span class="badge badge-yellow">Borrowed</span>`
+        : `<span class="badge badge-green">Returned</span>`;
+      tb.innerHTML += `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td><td>${statusBadge}</td></tr>`;
+    });
+  }
+  if (!tb.innerHTML) tb.innerHTML = `<tr><td colspan="4" style="color:#aaa;padding:16px">No borrowings yet.</td></tr>`;
+}
+
+function scalar(sql) {
+  const r = db.exec(sql);
+  return r.length ? r[0].values[0][0] : 0;
+}
+
+// ─────────────────────────────────────
+//  BOOKS
+// ─────────────────────────────────────
+function addBook() {
+  const title  = document.getElementById('book-title').value.trim();
+  const author = document.getElementById('book-author').value.trim();
+  const genre  = document.getElementById('book-genre').value.trim();
+  const year   = document.getElementById('book-year').value.trim();
+  if (!title || !author) { toast('Please enter at least title and author.'); return; }
+  db.run(`INSERT INTO books (title,author,genre,year) VALUES (?,?,?,?)`, [title, author, genre||null, year||null]);
+  ['book-title','book-author','book-genre','book-year'].forEach(id => document.getElementById(id).value = '');
+  toast('Book added!');
+  refreshAll();
+}
+
+function deleteBook(id) {
+  db.run(`DELETE FROM books WHERE id=?`, [id]);
+  toast('Book removed.');
+  refreshAll();
+}
+
+function refreshBooks(filter) {
+  const q = filter
+    ? `SELECT id,title,author,genre,year,status FROM books WHERE lower(title) LIKE lower('%${filter}%') OR lower(author) LIKE lower('%${filter}%')`
+    : `SELECT id,title,author,genre,year,status FROM books ORDER BY id DESC`;
+  const r = runGet(q);
+  const tb = document.getElementById('books-tbody');
+  tb.innerHTML = '';
+  if (r) {
+    r.values.forEach(row => {
+      const badge = row[5] === 'available'
+        ? `<span class="badge badge-green">Available</span>`
+        : `<span class="badge badge-red">Borrowed</span>`;
+      tb.innerHTML += `<tr>
+        <td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td>
+        <td>${row[3]||'—'}</td><td>${row[4]||'—'}</td><td>${badge}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteBook(${row[0]})" ${row[5]==='borrowed'?'disabled title="Return first"':''}>Delete</button></td>
+      </tr>`;
+    });
+  }
+  if (!tb.innerHTML) tb.innerHTML = `<tr><td colspan="7" style="color:#aaa;padding:16px">No books found.</td></tr>`;
+}
+
+function searchBooks(v) { refreshBooks(v); }
+
+// ─────────────────────────────────────
+//  MEMBERS
+// ─────────────────────────────────────
+function addMember() {
+  const name  = document.getElementById('mem-name').value.trim();
+  const email = document.getElementById('mem-email').value.trim();
+  const phone = document.getElementById('mem-phone').value.trim();
+  if (!name) { toast('Please enter member name.'); return; }
+  db.run(`INSERT INTO members (name,email,phone) VALUES (?,?,?)`, [name, email||null, phone||null]);
+  ['mem-name','mem-email','mem-phone'].forEach(id => document.getElementById(id).value = '');
+  toast('Member registered!');
+  refreshAll();
+}
+
+function deleteMember(id) {
+  db.run(`DELETE FROM members WHERE id=?`, [id]);
+  toast('Member removed.');
+  refreshAll();
+}
+
+function refreshMembers(filter) {
+  const q = filter
+    ? `SELECT m.id, m.name, m.email, m.phone,
+              (SELECT COUNT(*) FROM borrowings br WHERE br.member_id=m.id AND br.return_date IS NULL)
+       FROM members m WHERE lower(m.name) LIKE lower('%${filter}%') OR lower(m.email) LIKE lower('%${filter}%')`
+    : `SELECT m.id, m.name, m.email, m.phone,
+              (SELECT COUNT(*) FROM borrowings br WHERE br.member_id=m.id AND br.return_date IS NULL)
+       FROM members m ORDER BY m.id DESC`;
+  const r = runGet(q);
+  const tb = document.getElementById('members-tbody');
+  tb.innerHTML = '';
+  if (r) {
+    r.values.forEach(row => {
+      tb.innerHTML += `<tr>
+        <td>${row[0]}</td><td>${row[1]}</td><td>${row[2]||'—'}</td><td>${row[3]||'—'}</td>
+        <td><span class="badge ${row[4]>0?'badge-yellow':'badge-green'}">${row[4]} active</span></td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteMember(${row[0]})" ${row[4]>0?'disabled title="Return books first"':''}>Remove</button></td>
+      </tr>`;
+    });
+  }
+  if (!tb.innerHTML) tb.innerHTML = `<tr><td colspan="6" style="color:#aaa;padding:16px">No members found.</td></tr>`;
+}
+
+function searchMembers(v) { refreshMembers(v); }
+
+// ─────────────────────────────────────
+//  BORROW / RETURN
+// ─────────────────────────────────────
+function loadBorrowSelects() {
+  const members = runGet(`SELECT id, name FROM members ORDER BY name`);
+  const books   = runGet(`SELECT id, title FROM books WHERE status='available' ORDER BY title`);
+
+  const ms = document.getElementById('borrow-member');
+  const bs = document.getElementById('borrow-book');
+  ms.innerHTML = '<option value="">Select Member…</option>';
+  bs.innerHTML = '<option value="">Select Available Book…</option>';
+  if (members) members.values.forEach(r => { ms.innerHTML += `<option value="${r[0]}">${r[1]}</option>`; });
+  if (books)   books.values.forEach(r => { bs.innerHTML += `<option value="${r[0]}">${r[1]}</option>`; });
+}
+
+function borrowBook() {
+  const mid = document.getElementById('borrow-member').value;
+  const bid = document.getElementById('borrow-book').value;
+  if (!mid || !bid) { toast('Select both a member and a book.'); return; }
+  db.run(`INSERT INTO borrowings (book_id, member_id, borrow_date) VALUES (?, ?, date('now'))`, [bid, mid]);
+  db.run(`UPDATE books SET status='borrowed' WHERE id=?`, [bid]);
+  toast('Book issued!');
+  loadBorrowSelects();
+  refreshAll();
+}
+
+function returnBook(borrowId, bookId) {
+  db.run(`UPDATE borrowings SET return_date=date('now') WHERE id=?`, [borrowId]);
+  db.run(`UPDATE books SET status='available' WHERE id=?`, [bookId]);
+  toast('Book returned!');
+  loadBorrowSelects();
+  refreshAll();
+}
+
+function refreshBorrowings() {
+  const r = runGet(`
+    SELECT br.id, m.name, b.title, br.borrow_date, b.id AS book_id
+    FROM borrowings br
+    JOIN books b ON br.book_id = b.id
+    JOIN members m ON br.member_id = m.id
+    WHERE br.return_date IS NULL
+    ORDER BY br.id DESC`);
+  const tb = document.getElementById('borrow-tbody');
+  tb.innerHTML = '';
+  if (r && r.values.length) {
+    r.values.forEach((row, i) => {
+      tb.innerHTML += `<tr>
+        <td>${i+1}</td><td>${row[1]}</td><td>${row[2]}</td><td>${row[3]}</td>
+        <td><button class="btn btn-sm" onclick="returnBook(${row[0]},${row[4]})">Return</button></td>
+      </tr>`;
+    });
+  } else {
+    tb.innerHTML = `<tr><td colspan="5" style="color:#aaa;padding:16px">No active borrowings.</td></tr>`;
+  }
+}
+
+// ─────────────────────────────────────
+//  SQL CONSOLE
+// ─────────────────────────────────────
+function runConsoleSQL() {
+  const sql = document.getElementById('console-sql').value.trim();
+  const out = document.getElementById('console-output');
+  if (!sql) return;
+  try {
+    const results = db.exec(sql);
+    if (!results || results.length === 0) {
+      out.className = 'console-output ok';
+      out.innerHTML = '✅ Query executed successfully. No rows returned.';
+      refreshAll();
+      return;
+    }
+    const { columns, values } = results[0];
+    let html = `<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:0.82rem;min-width:100%">`;
+    html += '<thead><tr>' + columns.map(c => `<th style="background:#f4f8ff;padding:6px 12px;border-bottom:2px solid #dde;text-align:left;color:#1a3c5e">${c}</th>`).join('') + '</tr></thead><tbody>';
+    values.slice(0, 50).forEach(row => {
+      html += '<tr>' + row.map(cell => `<td style="padding:6px 12px;border-bottom:1px solid #f0f0f0">${cell === null ? '<em style="color:#bbb">NULL</em>' : cell}</td>`).join('') + '</tr>';
+    });
+    if (values.length > 50) html += `<tr><td colspan="${columns.length}" style="padding:8px 12px;color:#aaa;font-style:italic">… ${values.length - 50} more rows</td></tr>`;
+    html += '</tbody></table></div>';
+    html += `<div style="color:#888;font-size:0.78rem;margin-top:8px">${values.length} row(s) returned</div>`;
+    out.className = 'console-output ok';
+    out.innerHTML = html;
+    refreshAll();
+  } catch(e) {
+    out.className = 'console-output err';
+    out.innerHTML = `❌ <strong>Error:</strong> ${e.message}`;
+  }
+}
+
+function setSQL(q) {
+  document.getElementById('console-sql').value = q;
+  showPage('sql');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.nav-btn')[4].classList.add('active');
+}
+
+// ─────────────────────────────────────
+//  TOAST
+// ─────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2500);
+}
+</script>
+</body>
+</html>
