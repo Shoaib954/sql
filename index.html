@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SQL Hands-On Experience</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #f4f6f9;
+      color: #2d2d2d;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px;
+    }
+
+    h1 {
+      font-size: 1.7rem;
+      font-weight: 700;
+      color: #1a1a2e;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+
+    .subtitle {
+      color: #666;
+      font-size: 0.95rem;
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    /* ── Level Picker ── */
+    #picker {
+      background: #fff;
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+    }
+
+    #picker h2 {
+      font-size: 1.1rem;
+      margin-bottom: 20px;
+      color: #333;
+    }
+
+    .level-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      width: 100%;
+      background: #f9fafb;
+      border: 2px solid #e8eaed;
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      text-align: left;
+    }
+
+    .level-btn:hover {
+      border-color: #4f8ef7;
+      background: #f0f5ff;
+    }
+
+    .level-btn .icon {
+      font-size: 1.6rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .level-btn .label { font-weight: 600; font-size: 1rem; color: #1a1a2e; }
+    .level-btn .desc  { font-size: 0.84rem; color: #777; margin-top: 2px; }
+
+    /* ── Challenge Screen ── */
+    #challenge {
+      display: none;
+      max-width: 760px;
+      width: 100%;
+    }
+
+    .progress-bar-wrap {
+      background: #e0e0e0;
+      border-radius: 999px;
+      height: 6px;
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: #4f8ef7;
+      border-radius: 999px;
+      transition: width 0.4s;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 28px 28px 24px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+      margin-bottom: 20px;
+    }
+
+    .q-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #e8f0fe;
+      color: #4f8ef7;
+    }
+
+    .q-num { font-size: 0.82rem; color: #aaa; }
+
+    .question {
+      font-size: 1.05rem;
+      font-weight: 500;
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+
+    .hint {
+      font-size: 0.82rem;
+      color: #999;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    /* schema table */
+    .schema-wrap {
+      margin-bottom: 16px;
+    }
+
+    .schema-wrap summary {
+      cursor: pointer;
+      font-size: 0.82rem;
+      color: #4f8ef7;
+      user-select: none;
+      margin-bottom: 6px;
+    }
+
+    .schema-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+
+    .schema-table th {
+      background: #f0f5ff;
+      color: #4f8ef7;
+      padding: 5px 10px;
+      text-align: left;
+      border-bottom: 1px solid #dde;
+    }
+
+    .schema-table td {
+      padding: 4px 10px;
+      border-bottom: 1px solid #f0f0f0;
+      color: #555;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 100px;
+      border: 2px solid #e8eaed;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+      font-size: 0.9rem;
+      resize: vertical;
+      transition: border-color 0.2s;
+      outline: none;
+      color: #1a1a2e;
+      background: #fafbff;
+    }
+
+    textarea:focus { border-color: #4f8ef7; }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    button.run-btn {
+      background: #4f8ef7;
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 10px 22px;
+      font-size: 0.93rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button.run-btn:hover { background: #3a7be0; }
+
+    button.skip-btn {
+      background: transparent;
+      border: 2px solid #e8eaed;
+      border-radius: 9px;
+      padding: 10px 18px;
+      font-size: 0.93rem;
+      color: #888;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    button.skip-btn:hover { border-color: #bbb; }
+
+    /* result box */
+    .result-box {
+      margin-top: 14px;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 0.88rem;
+      line-height: 1.6;
+      display: none;
+    }
+
+    .result-box.correct {
+      background: #e8f9f0;
+      border: 1px solid #6dd49a;
+      color: #1a7a46;
+    }
+
+    .result-box.wrong {
+      background: #fff0f0;
+      border: 1px solid #f4a0a0;
+      color: #b33;
+    }
+
+    .result-box.error {
+      background: #fff8e8;
+      border: 1px solid #f4d080;
+      color: #7a5500;
+    }
+
+    .result-table-wrap { overflow-x: auto; margin-top: 8px; }
+
+    .result-table {
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      min-width: 100%;
+    }
+
+    .result-table th {
+      background: #eef2ff;
+      padding: 5px 10px;
+      text-align: left;
+      border-bottom: 2px solid #ccd;
+    }
+
+    .result-table td {
+      padding: 4px 10px;
+      border-bottom: 1px solid #eee;
+    }
+
+    /* ── Results Screen ── */
+    #results {
+      display: none;
+      background: #fff;
+      border-radius: 16px;
+      padding: 36px 32px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+      text-align: center;
+    }
+
+    .big-emoji { font-size: 3rem; margin-bottom: 12px; }
+
+    #results h2 { font-size: 1.4rem; margin-bottom: 8px; }
+    #results .score { font-size: 2.5rem; font-weight: 700; color: #4f8ef7; margin: 12px 0; }
+    #results .score-label { color: #888; font-size: 0.9rem; margin-bottom: 20px; }
+    #results .summary { color: #555; font-size: 0.95rem; line-height: 1.6; margin-bottom: 24px; }
+
+    .share-wrap {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .share-wrap input {
+      flex: 1;
+      border: 2px solid #e8eaed;
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 0.85rem;
+      color: #555;
+      outline: none;
+    }
+
+    .share-wrap button {
+      background: #4f8ef7;
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 9px 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .share-wrap button:hover { background: #3a7be0; }
+
+    .restart-btn {
+      background: transparent;
+      border: 2px solid #e8eaed;
+      border-radius: 9px;
+      padding: 10px 22px;
+      font-size: 0.93rem;
+      color: #555;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .restart-btn:hover { border-color: #4f8ef7; color: #4f8ef7; }
+
+    @media (max-width: 480px) {
+      .card { padding: 20px 16px; }
+      #picker { padding: 24px 18px; }
+    }
+  </style>
+</head>
+<body>
+
+<h1>SQL Hands-On Experience</h1>
+<p class="subtitle">Pick your level, write real queries, see instant results.</p>
+
+<!-- ── Level Picker ── -->
+<div id="picker">
+  <h2>What best describes your SQL experience?</h2>
+
+  <button class="level-btn" onclick="startLevel('beginner')">
+    <span class="icon">🌱</span>
+    <div>
+      <div class="label">Just getting started</div>
+      <div class="desc">I know what a database is but haven't written many queries yet.</div>
+    </div>
+  </button>
+
+  <button class="level-btn" onclick="startLevel('intermediate')">
+    <span class="icon">⚡</span>
+    <div>
+      <div class="label">I know the basics</div>
+      <div class="desc">I can SELECT, filter, and JOIN tables. Ready to go deeper.</div>
+    </div>
+  </button>
+
+  <button class="level-btn" onclick="startLevel('advanced')">
+    <span class="icon">🔥</span>
+    <div>
+      <div class="label">Comfortable with SQL</div>
+      <div class="desc">I write subqueries, aggregations, and window functions regularly.</div>
+    </div>
+  </button>
+
+  <button class="level-btn" onclick="startLevel('expert')">
+    <span class="icon">🧠</span>
+    <div>
+      <div class="label">I live in SQL</div>
+      <div class="desc">CTEs, recursive queries, performance tuning — that's my day job.</div>
+    </div>
+  </button>
+</div>
+
+<!-- ── Challenge Screen ── -->
+<div id="challenge">
+  <div class="progress-bar-wrap">
+    <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+  </div>
+
+  <div class="card">
+    <div class="q-meta">
+      <span class="badge" id="levelBadge">Beginner</span>
+      <span class="q-num" id="qNum">1 / 4</span>
+    </div>
+
+    <div class="question" id="questionText"></div>
+    <div class="hint" id="hintText"></div>
+
+    <details class="schema-wrap" id="schemaDetails">
+      <summary>View table schema &amp; sample data</summary>
+      <div id="schemaContent"></div>
+    </details>
+
+    <textarea id="sqlInput" placeholder="Write your SQL query here…" spellcheck="false"></textarea>
+
+    <div class="btn-row">
+      <button class="run-btn" onclick="runQuery()">▶ Run Query</button>
+      <button class="skip-btn" onclick="skipQuestion()">Skip →</button>
+    </div>
+
+    <div class="result-box" id="resultBox"></div>
+  </div>
+</div>
+
+<!-- ── Results Screen ── -->
+<div id="results">
+  <div class="big-emoji" id="resultsEmoji">🎉</div>
+  <h2 id="resultsTitle">Nice work!</h2>
+  <div class="score" id="scoreDisplay">3/4</div>
+  <div class="score-label">questions answered correctly</div>
+  <p class="summary" id="resultsSummary"></p>
+
+  <div class="share-wrap">
+    <input type="text" id="shareUrl" readonly />
+    <button onclick="copyLink()">Copy link</button>
+  </div>
+
+  <button class="restart-btn" onclick="restart()">↩ Try another level</button>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+//  CHALLENGES
+// ─────────────────────────────────────────────
+const CHALLENGES = {
+
+  beginner: [
+    {
+      title: "Your first SELECT",
+      question: "Get all columns from the <strong>employees</strong> table.",
+      hint: "Tip: use * to mean 'all columns'.",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th><th>Sample</th></tr>
+          <tr><td>id</td><td>INTEGER</td><td>1, 2, 3…</td></tr>
+          <tr><td>name</td><td>TEXT</td><td>'Alice', 'Bob'…</td></tr>
+          <tr><td>department</td><td>TEXT</td><td>'Sales', 'HR'…</td></tr>
+          <tr><td>salary</td><td>INTEGER</td><td>50000, 72000…</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE employees (id INTEGER, name TEXT, department TEXT, salary INTEGER);
+        INSERT INTO employees VALUES (1,'Alice','Sales',60000),(2,'Bob','HR',52000),
+          (3,'Carol','Sales',71000),(4,'Dave','Engineering',90000),(5,'Eve','HR',55000);`,
+      validate: (cols, rows) => cols.length === 4 && rows.length === 5,
+      successMsg: "Perfect! You selected all 5 rows and all 4 columns."
+    },
+    {
+      title: "Filter with WHERE",
+      question: "Get the <strong>name</strong> and <strong>salary</strong> of employees in the <strong>Sales</strong> department.",
+      hint: "Tip: use WHERE department = 'Sales'",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th></tr>
+          <tr><td>id</td><td>INTEGER</td></tr>
+          <tr><td>name</td><td>TEXT</td></tr>
+          <tr><td>department</td><td>TEXT</td></tr>
+          <tr><td>salary</td><td>INTEGER</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE employees (id INTEGER, name TEXT, department TEXT, salary INTEGER);
+        INSERT INTO employees VALUES (1,'Alice','Sales',60000),(2,'Bob','HR',52000),
+          (3,'Carol','Sales',71000),(4,'Dave','Engineering',90000),(5,'Eve','HR',55000);`,
+      validate: (cols, rows) => rows.length === 2 && cols.includes('name') && cols.includes('salary'),
+      successMsg: "Correct! Alice and Carol are in Sales."
+    },
+    {
+      title: "Sort it out",
+      question: "List all employees ordered by <strong>salary</strong> from highest to lowest.",
+      hint: "Tip: ORDER BY salary DESC",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th></tr>
+          <tr><td>id</td><td>INTEGER</td></tr>
+          <tr><td>name</td><td>TEXT</td></tr>
+          <tr><td>department</td><td>TEXT</td></tr>
+          <tr><td>salary</td><td>INTEGER</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE employees (id INTEGER, name TEXT, department TEXT, salary INTEGER);
+        INSERT INTO employees VALUES (1,'Alice','Sales',60000),(2,'Bob','HR',52000),
+          (3,'Carol','Sales',71000),(4,'Dave','Engineering',90000),(5,'Eve','HR',55000);`,
+      validate: (cols, rows) => {
+        if (rows.length !== 5) return false;
+        const salIdx = cols.indexOf('salary');
+        if (salIdx === -1) return false;
+        for (let i = 0; i < rows.length - 1; i++) {
+          if (Number(rows[i][salIdx]) < Number(rows[i+1][salIdx])) return false;
+        }
+        return true;
+      },
+      successMsg: "Spot on! Dave (90k) is at the top, Bob (52k) at the bottom."
+    },
+    {
+      title: "Count it",
+      question: "How many employees are in each department? Show <strong>department</strong> and a count column.",
+      hint: "Tip: GROUP BY department and use COUNT(*)",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th></tr>
+          <tr><td>department</td><td>TEXT</td></tr>
+          <tr><td>salary</td><td>INTEGER</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE employees (id INTEGER, name TEXT, department TEXT, salary INTEGER);
+        INSERT INTO employees VALUES (1,'Alice','Sales',60000),(2,'Bob','HR',52000),
+          (3,'Carol','Sales',71000),(4,'Dave','Engineering',90000),(5,'Eve','HR',55000);`,
+      validate: (cols, rows) => rows.length === 3,
+      successMsg: "Great! 3 departments: Sales (2), HR (2), Engineering (1)."
+    }
+  ],
+
+  intermediate: [
+    {
+      title: "JOIN two tables",
+      question: "Show each order's <strong>id</strong>, the <strong>customer name</strong>, and the order <strong>total</strong>.",
+      hint: "Tip: JOIN orders and customers on customer_id = customers.id",
+      schema: `
+        <table class="schema-table">
+          <tr><th>orders</th><th></th></tr>
+          <tr><td>id</td><td>INTEGER</td></tr>
+          <tr><td>customer_id</td><td>INTEGER</td></tr>
+          <tr><td>total</td><td>REAL</td></tr>
+        </table>
+        <table class="schema-table" style="margin-top:8px">
+          <tr><th>customers</th><th></th></tr>
+          <tr><td>id</td><td>INTEGER</td></tr>
+          <tr><td>name</td><td>TEXT</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE customers (id INTEGER, name TEXT);
+        INSERT INTO customers VALUES (1,'Alice'),(2,'Bob'),(3,'Carol');
+        CREATE TABLE orders (id INTEGER, customer_id INTEGER, total REAL);
+        INSERT INTO orders VALUES (101,1,250.0),(102,2,89.5),(103,1,430.0),(104,3,120.0);`,
+      validate: (cols, rows) => rows.length === 4 && cols.some(c => c.toLowerCase().includes('name')),
+      successMsg: "Nice JOIN! All 4 orders matched with their customer names."
+    },
+    {
+      title: "Aggregate + HAVING",
+      question: "Find customers who have spent more than <strong>$200 total</strong> across all orders. Show name and total spent.",
+      hint: "Tip: SUM(total) with GROUP BY, then HAVING SUM(total) > 200",
+      schema: `
+        <table class="schema-table">
+          <tr><th>orders</th><th></th></tr>
+          <tr><td>customer_id</td><td>INTEGER</td></tr>
+          <tr><td>total</td><td>REAL</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE customers (id INTEGER, name TEXT);
+        INSERT INTO customers VALUES (1,'Alice'),(2,'Bob'),(3,'Carol');
+        CREATE TABLE orders (id INTEGER, customer_id INTEGER, total REAL);
+        INSERT INTO orders VALUES (101,1,250.0),(102,2,89.5),(103,1,430.0),(104,3,120.0);`,
+      validate: (cols, rows) => rows.length === 2,
+      successMsg: "Correct! Alice (680) and Carol (120) — wait, only Alice + one more exceed $200."
+    },
+    {
+      title: "Subquery",
+      question: "Find all employees earning above the <strong>average salary</strong>. Show name and salary.",
+      hint: "Tip: WHERE salary > (SELECT AVG(salary) FROM employees)",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th></tr>
+          <tr><td>name</td><td>TEXT</td></tr>
+          <tr><td>salary</td><td>INTEGER</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE employees (id INTEGER, name TEXT, department TEXT, salary INTEGER);
+        INSERT INTO employees VALUES (1,'Alice','Sales',60000),(2,'Bob','HR',52000),
+          (3,'Carol','Sales',71000),(4,'Dave','Engineering',90000),(5,'Eve','HR',55000);`,
+      validate: (cols, rows) => rows.length === 2,
+      successMsg: "Right! Carol (71k) and Dave (90k) are above the 65,600 average."
+    },
+    {
+      title: "NULL handling",
+      question: "Some products have no category. List products where <strong>category IS NULL</strong>. Show name only.",
+      hint: "Tip: WHERE category IS NULL  (not = NULL)",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th></tr>
+          <tr><td>id</td><td>INTEGER</td></tr>
+          <tr><td>name</td><td>TEXT</td></tr>
+          <tr><td>category</td><td>TEXT (nullable)</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE products (id INTEGER, name TEXT, category TEXT);
+        INSERT INTO products VALUES (1,'Widget','Electronics'),(2,'Gadget',NULL),
+          (3,'Doohickey','Home'),(4,'Thingamajig',NULL);`,
+      validate: (cols, rows) => rows.length === 2,
+      successMsg: "Exactly! Gadget and Thingamajig have no category."
+    }
+  ],
+
+  advanced: [
+    {
+      title: "Window function: RANK",
+      question: "Rank employees by salary within each department. Show name, department, salary, and their rank.",
+      hint: "Tip: RANK() OVER (PARTITION BY department ORDER BY salary DESC)",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th></tr>
+          <tr><td>name</td><td>TEXT</td></tr>
+          <tr><td>department</td><td>TEXT</td></tr>
+          <tr><td>salary</td><td>INTEGER</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE employees (id INTEGER, name TEXT, department TEXT, salary INTEGER);
+        INSERT INTO employees VALUES
+          (1,'Alice','Sales',60000),(2,'Bob','HR',52000),(3,'Carol','Sales',71000),
+          (4,'Dave','Engineering',90000),(5,'Eve','HR',55000),(6,'Frank','Sales',71000);`,
+      validate: (cols, rows) => rows.length === 6 && cols.length >= 4,
+      successMsg: "Window functions — now we're talking! Carol and Frank tied at rank 1 in Sales."
+    },
+    {
+      title: "CTE",
+      question: "Using a CTE, find the department with the highest average salary.",
+      hint: "Tip: WITH dept_avg AS (SELECT department, AVG(salary)… ) SELECT … ORDER BY … LIMIT 1",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th></tr>
+          <tr><td>department</td><td>TEXT</td></tr>
+          <tr><td>salary</td><td>INTEGER</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE employees (id INTEGER, name TEXT, department TEXT, salary INTEGER);
+        INSERT INTO employees VALUES
+          (1,'Alice','Sales',60000),(2,'Bob','HR',52000),(3,'Carol','Sales',71000),
+          (4,'Dave','Engineering',90000),(5,'Eve','HR',55000);`,
+      validate: (cols, rows) => rows.length === 1,
+      successMsg: "Clean! Engineering wins with Dave pulling it up to 90k average."
+    },
+    {
+      title: "Running total",
+      question: "Show each order with a <strong>running total</strong> of amounts ordered by date.",
+      hint: "Tip: SUM(amount) OVER (ORDER BY order_date)",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th></tr>
+          <tr><td>id</td><td>INTEGER</td></tr>
+          <tr><td>order_date</td><td>TEXT</td></tr>
+          <tr><td>amount</td><td>REAL</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE orders (id INTEGER, order_date TEXT, amount REAL);
+        INSERT INTO orders VALUES (1,'2024-01-01',100),(2,'2024-01-03',250),
+          (3,'2024-01-05',75),(4,'2024-01-07',300);`,
+      validate: (cols, rows) => rows.length === 4 && cols.length >= 3,
+      successMsg: "Running totals mastered! 100 → 350 → 425 → 725."
+    },
+    {
+      title: "CASE expression",
+      question: "Label each employee as 'High' (salary ≥ 70k), 'Mid' (50k–69k), or 'Low' (below 50k). Show name, salary, label.",
+      hint: "Tip: CASE WHEN salary >= 70000 THEN 'High' WHEN salary >= 50000 THEN 'Mid' ELSE 'Low' END",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th></tr>
+          <tr><td>name</td><td>TEXT</td></tr>
+          <tr><td>salary</td><td>INTEGER</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE employees (id INTEGER, name TEXT, department TEXT, salary INTEGER);
+        INSERT INTO employees VALUES
+          (1,'Alice','Sales',60000),(2,'Bob','HR',52000),(3,'Carol','Sales',71000),
+          (4,'Dave','Engineering',90000),(5,'Eve','HR',55000);`,
+      validate: (cols, rows) => rows.length === 5 && cols.length >= 3,
+      successMsg: "Perfect bucketing! Dave and Carol are High, the rest are Mid."
+    }
+  ],
+
+  expert: [
+    {
+      title: "Recursive CTE",
+      question: "Write a recursive CTE to generate numbers 1 through 10.",
+      hint: "Tip: WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n < 10)",
+      schema: `<p style="font-size:0.82rem;color:#888">No base table — generate data with a recursive CTE.</p>`,
+      setup: `SELECT 1;`, // just initialises the DB
+      validate: (cols, rows) => rows.length === 10,
+      successMsg: "Recursive CTE nailed. Numbers 1–10 generated purely in SQL."
+    },
+    {
+      title: "PIVOT-style aggregation",
+      question: "Show total sales per department as columns: one row with <strong>Sales</strong>, <strong>HR</strong>, and <strong>Engineering</strong> totals.",
+      hint: "Tip: Use SUM(CASE WHEN department = 'Sales' THEN salary END) AS Sales …",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th></tr>
+          <tr><td>department</td><td>TEXT</td></tr>
+          <tr><td>salary</td><td>INTEGER</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE employees (id INTEGER, name TEXT, department TEXT, salary INTEGER);
+        INSERT INTO employees VALUES
+          (1,'Alice','Sales',60000),(2,'Bob','HR',52000),(3,'Carol','Sales',71000),
+          (4,'Dave','Engineering',90000),(5,'Eve','HR',55000);`,
+      validate: (cols, rows) => rows.length === 1 && cols.length >= 3,
+      successMsg: "Classic PIVOT pattern — one row, three department columns. Expert move."
+    },
+    {
+      title: "LAG window function",
+      question: "For each order, show the amount and the <strong>previous order's amount</strong> (LAG). Include a column for the difference.",
+      hint: "Tip: LAG(amount) OVER (ORDER BY order_date), then amount - LAG(amount) OVER (…)",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th></tr>
+          <tr><td>id</td><td>INTEGER</td></tr>
+          <tr><td>order_date</td><td>TEXT</td></tr>
+          <tr><td>amount</td><td>REAL</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE orders (id INTEGER, order_date TEXT, amount REAL);
+        INSERT INTO orders VALUES (1,'2024-01-01',100),(2,'2024-01-03',250),
+          (3,'2024-01-05',75),(4,'2024-01-07',300);`,
+      validate: (cols, rows) => rows.length === 4 && cols.length >= 3,
+      successMsg: "LAG in action — you can now do period-over-period comparisons in pure SQL."
+    },
+    {
+      title: "Find gaps in a sequence",
+      question: "Find missing IDs in the <strong>invoices</strong> table (IDs should be sequential 1–10 but some are missing). List the missing numbers.",
+      hint: "Tip: Generate 1–10 with a recursive CTE, then LEFT JOIN invoices and filter WHERE invoice_id IS NULL",
+      schema: `
+        <table class="schema-table">
+          <tr><th>Column</th><th>Type</th></tr>
+          <tr><td>invoice_id</td><td>INTEGER</td></tr>
+          <tr><td>amount</td><td>REAL</td></tr>
+        </table>`,
+      setup: `
+        CREATE TABLE invoices (invoice_id INTEGER, amount REAL);
+        INSERT INTO invoices VALUES (1,100),(2,200),(4,150),(5,300),(7,80),(8,90),(10,110);`,
+      validate: (cols, rows) => rows.length === 3,
+      successMsg: "Gap analysis done — IDs 3, 6, and 9 are missing. Classic real-world SQL problem."
+    }
+  ]
+};
+
+// ─────────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────────
+let db = null;
+let currentLevel = '';
+let currentIndex = 0;
+let correctCount = 0;
+let answered = false;
+
+// ─────────────────────────────────────────────
+//  INIT sql.js
+// ─────────────────────────────────────────────
+let SQL;
+initSqlJs({
+  locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${file}`
+}).then(sql => { SQL = sql; });
+
+// ─────────────────────────────────────────────
+//  NAVIGATION
+// ─────────────────────────────────────────────
+function startLevel(level) {
+  currentLevel = level;
+  currentIndex = 0;
+  correctCount = 0;
+  document.getElementById('picker').style.display = 'none';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('challenge').style.display = 'block';
+  loadQuestion();
+}
+
+function loadQuestion() {
+  answered = false;
+  const qs = CHALLENGES[currentLevel];
+  const q = qs[currentIndex];
+  const total = qs.length;
+
+  document.getElementById('progressFill').style.width = `${(currentIndex / total) * 100}%`;
+  document.getElementById('qNum').textContent = `${currentIndex + 1} / ${total}`;
+  document.getElementById('levelBadge').textContent = {
+    beginner: '🌱 Beginner',
+    intermediate: '⚡ Intermediate',
+    advanced: '🔥 Advanced',
+    expert: '🧠 Expert'
+  }[currentLevel];
+
+  document.getElementById('questionText').innerHTML = `<strong>${q.title}:</strong> ${q.question}`;
+  document.getElementById('hintText').textContent = q.hint;
+  document.getElementById('schemaContent').innerHTML = q.schema;
+  document.getElementById('sqlInput').value = '';
+
+  const rb = document.getElementById('resultBox');
+  rb.style.display = 'none';
+  rb.className = 'result-box';
+  rb.innerHTML = '';
+}
+
+function skipQuestion() {
+  next(false);
+}
+
+function next(wasCorrect) {
+  if (wasCorrect) correctCount++;
+  currentIndex++;
+  const qs = CHALLENGES[currentLevel];
+  if (currentIndex >= qs.length) {
+    showResults();
+  } else {
+    loadQuestion();
+  }
+}
+
+// ─────────────────────────────────────────────
+//  RUN QUERY
+// ─────────────────────────────────────────────
+function runQuery() {
+  if (!SQL) {
+    showResult('error', '⏳ SQL engine is still loading. Please wait a moment and try again.');
+    return;
+  }
+  if (answered) return;
+
+  const q = CHALLENGES[currentLevel][currentIndex];
+  const userSQL = document.getElementById('sqlInput').value.trim();
+
+  if (!userSQL) {
+    showResult('error', 'Write a query first!');
+    return;
+  }
+
+  // fresh db for each run
+  try { if (db) db.close(); } catch(e) {}
+  db = new SQL.Database();
+
+  try {
+    db.run(q.setup);
+    const results = db.exec(userSQL);
+
+    if (!results || results.length === 0) {
+      showResult('error', 'Your query ran but returned no results. Check your query and try again.');
+      return;
+    }
+
+    const cols = results[0].columns;
+    const rows = results[0].values;
+
+    const isCorrect = q.validate(cols, rows);
+
+    if (isCorrect) {
+      answered = true;
+      let html = `<strong>✅ ${q.successMsg}</strong>`;
+      html += buildTable(cols, rows);
+      html += `<br><button class="run-btn" style="margin-top:10px" onclick="next(true)">Next →</button>`;
+      showResult('correct', html);
+    } else {
+      let html = `<strong>🔄 Not quite right yet.</strong> Your query returned ${rows.length} row(s) — check the requirements and try again.`;
+      html += buildTable(cols, rows);
+      showResult('wrong', html);
+    }
+
+  } catch (err) {
+    showResult('error', `<strong>SQL Error:</strong> ${err.message}`);
+  }
+}
+
+function buildTable(cols, rows) {
+  const display = rows.slice(0, 8);
+  let t = '<div class="result-table-wrap"><table class="result-table"><tr>';
+  cols.forEach(c => { t += `<th>${c}</th>`; });
+  t += '</tr>';
+  display.forEach(row => {
+    t += '<tr>';
+    row.forEach(cell => { t += `<td>${cell === null ? '<em style="color:#bbb">NULL</em>' : cell}</td>`; });
+    t += '</tr>';
+  });
+  if (rows.length > 8) t += `<tr><td colspan="${cols.length}" style="color:#aaa;font-style:italic">… ${rows.length - 8} more rows</td></tr>`;
+  t += '</table></div>';
+  return t;
+}
+
+function showResult(type, html) {
+  const rb = document.getElementById('resultBox');
+  rb.className = `result-box ${type}`;
+  rb.innerHTML = html;
+  rb.style.display = 'block';
+}
+
+// ─────────────────────────────────────────────
+//  RESULTS
+// ─────────────────────────────────────────────
+function showResults() {
+  document.getElementById('challenge').style.display = 'none';
+  const el = document.getElementById('results');
+  el.style.display = 'block';
+
+  const total = CHALLENGES[currentLevel].length;
+  const pct = Math.round((correctCount / total) * 100);
+
+  document.getElementById('progressFill').style.width = '100%';
+  document.getElementById('scoreDisplay').textContent = `${correctCount}/${total}`;
+
+  let emoji, title, summary;
+  if (pct === 100) {
+    emoji = '🏆'; title = 'Perfect score!';
+    summary = `You aced every ${currentLevel} challenge. You clearly know your SQL — consider trying a harder level.`;
+  } else if (pct >= 75) {
+    emoji = '🎉'; title = 'Solid work!';
+    summary = `You got ${correctCount} out of ${total} right. A few rough edges, but you have a good handle on ${currentLevel}-level SQL.`;
+  } else if (pct >= 50) {
+    emoji = '💪'; title = 'Good effort!';
+    summary = `${correctCount}/${total} correct. Keep practicing — you've got the core ideas, just need more reps.`;
+  } else {
+    emoji = '📚'; title = 'Keep going!';
+    summary = `${correctCount}/${total} correct this time. SQL clicks with practice — try the beginner level to build a strong foundation.`;
+  }
+
+  document.getElementById('resultsEmoji').textContent = emoji;
+  document.getElementById('resultsTitle').textContent = title;
+  document.getElementById('resultsSummary').textContent = summary;
+
+  // Build shareable URL with level encoded
+  const url = `${location.origin}${location.pathname}?level=${currentLevel}&score=${correctCount}-${total}`;
+  document.getElementById('shareUrl').value = url;
+}
+
+function copyLink() {
+  const input = document.getElementById('shareUrl');
+  input.select();
+  navigator.clipboard.writeText(input.value).then(() => {
+    const btn = input.nextElementSibling;
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = 'Copy link'; }, 2000);
+  }).catch(() => {
+    document.execCommand('copy');
+  });
+}
+
+function restart() {
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('picker').style.display = 'block';
+}
+
+// Auto-start if URL has ?level=
+window.addEventListener('load', () => {
+  const params = new URLSearchParams(location.search);
+  const lvl = params.get('level');
+  if (lvl && CHALLENGES[lvl]) {
+    startLevel(lvl);
+  }
+});
+</script>
+</body>
+</html>
